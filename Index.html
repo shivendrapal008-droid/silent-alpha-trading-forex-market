@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>The Silent Alpha - Pro Trading</title>
+    <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@3.8.0/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        :root { --gold: #ffcc00; --dark: #0b0e11; --card: #181c21; --win: #00c805; --loss: #ff3b3b; }
+        body { margin: 0; background: var(--dark); color: white; font-family: 'Segoe UI', sans-serif; overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
+        
+        /* Auth Screen */
+        #auth-screen { position: fixed; inset: 0; background: var(--dark); z-index: 5000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .auth-card { background: var(--card); padding: 30px; border-radius: 15px; width: 100%; max-width: 350px; border: 1px solid #333; text-align: center; }
+        
+        /* Header */
+        .header { padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; background: var(--card); border-bottom: 1px solid #2a2e33; height: 65px; box-sizing: border-box; }
+        .balance-val { font-size: 20px; font-weight: bold; color: var(--gold); }
+        .btn-header { border: none; padding: 10px 15px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 12px; }
+
+        /* Assets */
+        .assets-bar { display: flex; overflow-x: auto; background: #131722; padding: 10px 5px; gap: 10px; border-bottom: 1px solid #2a2e33; white-space: nowrap; scrollbar-width: none; height: 50px; box-sizing: border-box; }
+        .asset-item { background: #1e222d; padding: 6px 15px; border-radius: 4px; border: 1px solid #333; font-size: 12px; min-width: 110px; text-align: center; cursor: pointer; color: #848e9c; }
+        .asset-item.active { border: 1px solid var(--gold); color: var(--gold); background: rgba(255, 204, 0, 0.1); }
+
+        /* Chart */
+        #chart-container { flex: 1; width: 100%; background: #000; position: relative; }
+        #trade-badge { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); padding: 8px 20px; border-radius: 20px; border: 1px solid var(--gold); display: none; z-index: 10; text-align: center; color: white; font-weight: bold; font-size: 12px; }
+
+        /* Controls */
+        .controls { background: var(--card); padding: 15px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid #222; }
+        .val-input { background: #262b31; border: 1px solid #333; color: var(--gold); font-weight: bold; font-size: 18px; width: 100%; text-align: center; outline: none; padding: 12px; border-radius: 6px; box-sizing: border-box; }
+        .btn-trade { border: none; padding: 15px; border-radius: 6px; color: white; font-weight: bold; font-size: 18px; cursor: pointer; }
+
+        /* Navigation */
+        .bottom-nav { background: var(--card); display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #2a2e33; }
+        .nav-item { font-size: 10px; text-align: center; color: #848e9c; cursor: pointer; }
+
+        /* Modals */
+        .modal { position: fixed; inset: 0; background: var(--dark); z-index: 1000; display: none; flex-direction: column; padding: 20px; overflow-y: auto; }
+        .form-input { width: 100%; padding: 12px; margin: 8px 0; background: #222; border: 1px solid #333; color: white; border-radius: 6px; box-sizing: border-box; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 11px; color: white; }
+        th, td { border: 1px solid #333; padding: 10px; text-align: left; }
+        th { background: #222; color: var(--gold); }
+        
+        .admin-sec-title { color: var(--gold); border-left: 4px solid var(--gold); padding-left: 10px; margin: 25px 0 10px 0; font-weight: bold; font-size: 14px; }
+        .hist-item { padding: 12px; border-bottom: 1px solid #333; font-size: 12px; margin-bottom: 5px; background: #1e222d; border-radius: 5px; }
+        .section-header { color: var(--gold); font-size: 14px; font-weight: bold; margin-top: 20px; border-bottom: 1px solid #333; padding-bottom: 5px; }
+
+        /* Result Popup Styling */
+        .result-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 5000; display: none; align-items: center; justify-content: center; backdrop-filter: blur(5px); }
+        .result-card { background: var(--card); padding: 40px; border-radius: 20px; text-align: center; border: 2px solid var(--gold); width: 80%; max-width: 300px; animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes popIn { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .res-title { font-size: 28px; font-weight: bold; margin-bottom: 10px; }
+        .res-amt { font-size: 35px; font-weight: 800; margin: 15px 0; }
+
+        /* Wait Popups */
+        .wait-popup { position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 9999; display: none; align-items: center; justify-content: center; text-align: center; }
+        .wait-content { background: var(--card); padding: 30px; border-radius: 15px; border: 1px solid var(--gold); width: 85%; max-width: 320px; }
+    </style>
+</head>
+<body>
+
+    <div id="res-overlay" class="result-overlay">
+        <div class="result-card">
+            <div id="res-emoji" style="font-size: 60px;">💰</div>
+            <div id="res-title" class="res-title">YOU WON!</div>
+            <div id="res-amt" class="res-amt">₹0.00</div>
+            <p id="res-detail" style="color: #848e9c; font-size: 14px; margin-bottom: 20px;">Trade closed successfully.</p>
+            <button onclick="document.getElementById('res-overlay').style.display='none'" class="btn-trade" style="background:var(--gold); color:black; width:100%; font-size: 16px;">CONTINUE</button>
+        </div>
+    </div>
+
+    <div id="dep-wait-overlay" class="wait-popup">
+        <div class="wait-content"><h2>⏳ Pending</h2><p>Wait <b>1 hour</b> for verification.</p><button onclick="document.getElementById('dep-wait-overlay').style.display='none'" class="btn-trade" style="background:var(--gold); color:black; width:100%;">OK</button></div>
+    </div>
+    <div id="wit-wait-overlay" class="wait-popup">
+        <div class="wait-content"><h2>💸 Processing</h2><p>Wait <b>24 hours</b> for withdrawal.</p><button onclick="document.getElementById('wit-wait-overlay').style.display='none'" class="btn-trade" style="background:white; color:black; width:100%;">OK</button></div>
+    </div>
+
+    <div id="auth-screen">
+        <div class="auth-card">
+            <h1 style="color:var(--gold)">THE SILENT ALPHA</h1>
+            <p id="auth-title" style="color:#848e9c;">Login to Trade</p>
+            <input type="email" id="auth-email" class="form-input" placeholder="Email Address">
+            <input type="password" id="auth-pass" class="form-input" placeholder="Password">
+            <button onclick="handleAuth()" id="auth-btn" class="btn-trade" style="background:var(--gold); color:black; width:100%; margin-top:10px;">Login</button>
+            <p style="font-size:12px; margin-top:20px; cursor:pointer; color:var(--gold)" onclick="toggleAuth()" id="auth-toggle">New user? Signup</p>
+        </div>
+    </div>
+
+    <div id="trade-badge">INVEST: ₹<span id="badge-amt">0</span> | <span id="badge-timer" style="color:var(--gold)">00s</span></div>
+
+    <div class="header">
+        <div><small style="color:var(--gold); font-weight:bold;" id="display-uid">ID-00000</small><div class="balance-val">₹<span id="main-bal">0.00</span></div></div>
+        <div style="display:flex; gap:10px;">
+            <button onclick="openM('dep-modal')" class="btn-header" style="background:var(--win); color:white;">DEPOSIT</button>
+            <button onclick="openM('wit-modal')" class="btn-header" style="background:white; color:black;">WITHDRAW</button>
+        </div>
+    </div>
+
+    <div class="assets-bar" id="asset-list"></div>
+    <div id="chart-container"></div>
+
+    <div class="controls">
+        <div style="grid-column: span 1;"><small style="color:#848e9c">Amount</small><input type="number" id="t-amt" value="500" class="val-input"></div>
+        <div style="grid-column: span 1;"><small style="color:#848e9c">Time</small>
+            <select id="t-time" class="val-input">
+                <option value="30">30 Sec</option><option value="60">1 Min</option>
+                <option value="120">2 Min</option><option value="180">3 Min</option><option value="300">5 Min</option>
+            </select>
+        </div>
+        <button onclick="startTrade('UP')" class="btn-trade" style="background:var(--win);">UP ↑</button>
+        <button onclick="startTrade('DOWN')" class="btn-trade" style="background:var(--loss);">DOWN ↓</button>
+    </div>
+
+    <div class="bottom-nav">
+        <div class="nav-item" onclick="closeAllModals()">📈<br>Trade</div>
+        <div class="nav-item" onclick="openM('hist-modal')">📜<br>History</div>
+        <div class="nav-item" onclick="openM('help-modal')" style="color:cyan">🎧<br>Help</div>
+        <div class="nav-item" onclick="openM('ref-modal')" style="color:var(--gold)">🎁<br>Refer</div>
+        <div id="nav-admin" onclick="openAdmin()" class="nav-item" style="color:var(--gold); display:none;">⚙️<br>Admin</div>
+        <div class="nav-item" onclick="logout()" style="color:var(--loss)">🚪<br>Logout</div>
+    </div>
+
+    <div id="help-modal" class="modal">
+        <div style="display:flex; justify-content:space-between;"><h3>Help Center</h3><span onclick="closeM('help-modal')" style="font-size:30px; cursor:pointer;">×</span></div>
+        <div style="background:#1e222d; padding:20px; border-radius:10px; margin-top:10px;">
+            <h4 style="color:var(--gold); margin-top:0;">Send us a message</h4>
+            <textarea id="help-msg" class="form-input" style="height:100px; resize:none;" placeholder="Type your issue here..."></textarea>
+            <button onclick="sendHelpMsg()" class="btn-trade" style="background:var(--gold); color:black; width:100%;">Send Message</button>
+            <div style="margin-top:20px; text-align:center;"><button onclick="window.open('https://t.me/The_Silent_Alpha')" class="btn-trade" style="background:#0088cc; width:100%; border-radius:30px; padding:10px;">Telegram Support</button></div>
+        </div>
+    </div>
+
+    <div id="hist-modal" class="modal">
+        <div style="display:flex; justify-content:space-between;"><h3>History</h3><span onclick="closeM('hist-modal')" style="font-size:30px; cursor:pointer;">×</span></div>
+        <div class="section-header">Trade History</div><div id="hist-container"></div>
+        <div class="section-header">Deposit History</div><div id="my-dep-list"></div>
+        <div class="section-header">Withdrawal History</div><div id="my-wit-list"></div>
+    </div>
+
+    <div id="admin-modal" class="modal">
+        <div style="display:flex; justify-content:space-between;"><h3>Admin Panel</h3><span onclick="closeM('admin-modal')" style="font-size:30px; cursor:pointer;">×</span></div>
+        <div class="admin-sec-title">Trade Control</div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+            <button onclick="setMode('win')" style="background:var(--win); border:none; padding:12px; color:white; border-radius:5px;">FORCE WIN</button>
+            <button onclick="setMode('loss')" style="background:var(--loss); border:none; padding:12px; color:white; border-radius:5px;">FORCE LOSS</button>
+        </div>
+        <div class="admin-sec-title">User Messages</div><div id="admin-msg-container"></div>
+        <div class="admin-sec-title">Pending Deposits</div><table id="admin-dep-table"><thead><tr><th>User</th><th>Amt</th><th>UTR</th><th>Action</th></tr></thead><tbody id="admin-dep-body"></tbody></table>
+        <div class="admin-sec-title">Pending Withdrawals</div><table id="admin-wit-table"><thead><tr><th>User</th><th>Amt</th><th>Details</th><th>Action</th></tr></thead><tbody id="admin-wit-body"></tbody></table>
+        <div class="admin-sec-title">Users List</div><table id="admin-user-table"><thead><tr><th>Email</th><th>Pass</th><th>Bal</th><th>UID</th></tr></thead><tbody id="admin-user-body"></tbody></table>
+    </div>
+
+    <div id="dep-modal" class="modal">
+        <div style="display:flex; justify-content:space-between;"><h3>Deposit</h3><span onclick="closeM('dep-modal')" style="font-size:30px; cursor:pointer;">×</span></div>
+        <div style="width:160px; height:160px; background:white; margin:15px auto; border:2px solid var(--gold);">
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=upi://pay?pa=7704921150@ptyes%26pn=Sanjay%20Dixit%26cu=INR" style="max-width:100%;" alt="Payment QR">
+        </div>
+        <input type="number" id="d-amt" class="form-input" placeholder="Amount (Min ₹100)">
+        <input type="text" id="d-utr" class="form-input" placeholder="UTR Number">
+        <button onclick="submitDep()" class="btn-trade" style="background:var(--gold); color:black; width:100%;">Submit</button>
+    </div>
+
+    <div id="wit-modal" class="modal">
+        <div style="display:flex; justify-content:space-between;"><h3>Withdraw</h3><span onclick="closeM('wit-modal')" style="font-size:30px; cursor:pointer;">×</span></div>
+        <input type="number" id="w-amt" class="form-input" placeholder="Amount (Min ₹300)">
+        <input type="number" id="w-phone" class="form-input" placeholder="Mobile Number">
+        <input type="text" id="w-details" class="form-input" placeholder="UPI ID">
+        <button onclick="submitWit()" class="btn-trade" style="background:white; color:black; width:100%;">Withdraw</button>
+    </div>
+
+    <div id="ref-modal" class="modal"><h3>Referral</h3><span onclick="closeM('ref-modal')" style="font-size:30px;">×</span><h1 id="display-ref-code" style="color:var(--gold); text-align:center; border:1px dashed var(--gold); padding:20px;"></h1></div>
+
+    <script>
+        let currentUser = null; let isSignup = false; let adminMode = "normal"; let isTrading = false; let p = 74420; let tradeLine = null;
+
+        // Chart
+        const chart = LightweightCharts.createChart(document.getElementById('chart-container'), { layout: { backgroundColor: '#000', textColor: '#848e9c' }, grid: { vertLines: { color: '#111' }, horzLines: { color: '#111' } } });
+        const candleSeries = chart.addCandlestickSeries({ upColor: '#00c805', downColor: '#ff3b3b' });
+        let cData = [], time = Math.floor(Date.now()/1000) - 1000;
+        for(let i=0; i<1000; i++) { let o = p; p += (Math.random()-0.5)*2; cData.push({ time: time + i, open: o, high: Math.max(o,p)+0.1, low: Math.min(o,p)-0.1, close: p }); }
+        candleSeries.setData(cData);
+        setInterval(() => { let o = p; p += (Math.random()-0.5)*1.5; candleSeries.update({ time: Math.floor(Date.now()/1000), open: o, high: Math.max(o,p)+0.2, low: Math.min(o,p)-0.2, close: p }); }, 1000);
+
+        ["Crypto IDX", "BTC/USDT", "ETH/USDT"].forEach((a, i) => {
+            let d = document.createElement('div'); d.className = 'asset-item' + (i===0?' active':''); d.innerHTML = `${a} 90%`;
+            d.onclick = function() { document.querySelectorAll('.asset-item').forEach(el => el.classList.remove('active')); this.classList.add('active'); };
+            document.getElementById('asset-list').appendChild(d);
+        });
+
+        // Auth
+        function handleAuth() {
+            let email = document.getElementById('auth-email').value.trim().toLowerCase(), pass = document.getElementById('auth-pass').value.trim();
+            if(!email || !pass) return alert("Fill details");
+            let users = JSON.parse(localStorage.getItem('users') || '{}');
+            if(isSignup) {
+                if(users[email]) return alert("Exists!");
+                let uid = "ID-" + Math.floor(10000 + Math.random() * 89999);
+                users[email] = { pass, balance: 0, uid: uid, myCode: "ALPHA"+Math.floor(100+Math.random()*899), history: "", personalDeps: "", personalWits: "" };
+                localStorage.setItem('users', JSON.stringify(users)); toggleAuth(); alert("Signup success!");
+            } else {
+                if(users[email] && users[email].pass === pass) { currentUser = email; loadUserData(); document.getElementById('auth-screen').style.display = 'none'; }
+                else alert("Wrong details");
+            }
+        }
+
+        function loadUserData() {
+            let u = JSON.parse(localStorage.getItem('users'))[currentUser];
+            document.getElementById('main-bal').innerText = (u.balance || 0).toFixed(2);
+            document.getElementById('display-uid').innerText = u.uid || "ID-00000";
+            document.getElementById('display-ref-code').innerText = u.myCode || "---";
+            document.getElementById('hist-container').innerHTML = u.history || "No trades";
+            document.getElementById('my-dep-list').innerHTML = u.personalDeps || "No deposits";
+            document.getElementById('my-wit-list').innerHTML = u.personalWits || "No withdrawals";
+            document.getElementById('nav-admin').style.display = (currentUser === "shivendrapal008@gmail.com") ? 'block' : 'none';
+        }
+
+        function sendHelpMsg() {
+            let msg = document.getElementById('help-msg').value.trim();
+            if(!msg) return alert("Type message");
+            let msgs = JSON.parse(localStorage.getItem('user_messages') || '[]');
+            msgs.push({ email: currentUser, message: msg, id: Date.now(), time: new Date().toLocaleString() });
+            localStorage.setItem('user_messages', JSON.stringify(msgs));
+            document.getElementById('help-msg').value = ""; alert("Sent to Admin!");
+        }
+
+        function startTrade(dir) {
+            if(isTrading) return;
+            let amt = parseFloat(document.getElementById('t-amt').value);
+            let u = JSON.parse(localStorage.getItem('users'));
+            if(amt > u[currentUser].balance || amt <= 0) return alert("Check Balance");
+            isTrading = true; u[currentUser].balance -= amt;
+            localStorage.setItem('users', JSON.stringify(u)); loadUserData();
+            let entry = p;
+            tradeLine = candleSeries.createPriceLine({ price: entry, color: '#ffcc00', lineWidth: 2, title: 'Entry ₹' + amt });
+            document.getElementById('badge-amt').innerText = amt; document.getElementById('trade-badge').style.display='block';
+            let sec = parseInt(document.getElementById('t-time').value);
+            let timer = setInterval(() => {
+                sec--; document.getElementById('badge-timer').innerText = sec+"s";
+                if(sec <= 0) {
+                    clearInterval(timer); isTrading = false; document.getElementById('trade-badge').style.display='none';
+                    candleSeries.removePriceLine(tradeLine);
+                    let win = adminMode==='win'?true:(adminMode==='loss'?false:(dir==='UP'?p>entry:p<entry));
+                    let profit = win ? (amt * 1.9) : 0;
+                    let users = JSON.parse(localStorage.getItem('users')); users[currentUser].balance += profit;
+                    users[currentUser].history = `<div class="hist-item" style="border-left:4px solid ${win?'green':'red'}"><b>${win?'WIN':'LOSS'}</b> | ₹${win?profit.toFixed(2):amt}<br>${new Date().toLocaleString()}</div>` + (users[currentUser].history || "");
+                    localStorage.setItem('users', JSON.stringify(users)); loadUserData();
+                    showResultPopup(win, win ? profit : amt);
+                }
+            }, 1000);
+        }
+
+        function showResultPopup(win, amt) {
+            document.getElementById('res-emoji').innerText = win ? "💰" : "📉";
+            document.getElementById('res-title').innerText = win ? "PROFIT!" : "LOSS!";
+            document.getElementById('res-title').style.color = win ? "var(--win)" : "var(--loss)";
+            document.getElementById('res-amt').innerText = `₹${amt.toFixed(2)}`;
+            document.getElementById('res-overlay').style.display = 'flex';
+        }
+
+        // Transactions & Admin
+        function submitDep() {
+            let amt = parseFloat(document.getElementById('d-amt').value), utr = document.getElementById('d-utr').value;
+            if(!amt || !utr) return alert("Fill details");
+            let u = JSON.parse(localStorage.getItem('users'));
+            let id = Date.now();
+            u[currentUser].personalDeps = `<div id="dep-${id}" class="hist-item">₹${amt} - Pending<br>${new Date().toLocaleString()}</div>` + (u[currentUser].personalDeps || "");
+            let d = JSON.parse(localStorage.getItem('dep_reqs') || '[]'); d.push({ email: currentUser, amt, utr, id: id });
+            localStorage.setItem('users', JSON.stringify(u)); localStorage.setItem('dep_reqs', JSON.stringify(d));
+            loadUserData(); closeM('dep-modal'); document.getElementById('dep-wait-overlay').style.display='flex';
+        }
+
+        function submitWit() {
+            let amt = parseFloat(document.getElementById('w-amt').value), ph = document.getElementById('w-phone').value, upi = document.getElementById('w-details').value;
+            let u = JSON.parse(localStorage.getItem('users'));
+            if(amt < 300 || amt > u[currentUser].balance) return alert("Check balance (Min 300)");
+            let id = Date.now();
+            u[currentUser].balance -= amt;
+            u[currentUser].personalWits = `<div id="wit-${id}" class="hist-item">₹${amt} - Processing<br>${new Date().toLocaleString()}</div>` + (u[currentUser].personalWits || "");
+            let w = JSON.parse(localStorage.getItem('wit_reqs') || '[]'); w.push({ email: currentUser, amt, details: ph + " / " + upi, id: id });
+            localStorage.setItem('users', JSON.stringify(u)); localStorage.setItem('wit_reqs', JSON.stringify(w));
+            loadUserData(); closeM('wit-modal'); document.getElementById('wit-wait-overlay').style.display='flex';
+        }
+
+        function approveDep(id, email, amt) {
+            let u = JSON.parse(localStorage.getItem('users')), d = JSON.parse(localStorage.getItem('dep_reqs'));
+            u[email].balance += amt;
+            u[email].personalDeps = u[email].personalDeps.replace(`id="dep-${id}" class="hist-item">₹${amt} - Pending`, `class="hist-item" style="color:var(--win)">₹${amt} - SUCCESS`);
+            localStorage.setItem('users', JSON.stringify(u)); localStorage.setItem('dep_reqs', JSON.stringify(d.filter(x => x.id !== id)));
+            openAdmin(); if(currentUser===email) loadUserData();
+        }
+
+        // FIX: Withdrawal Approval Logic
+        function doneWit(id, email, amt) { 
+            let u = JSON.parse(localStorage.getItem('users')), w = JSON.parse(localStorage.getItem('wit_reqs'));
+            // Update the history text from "Processing" to "COMPLETED"
+            if(u[email] && u[email].personalWits) {
+                u[email].personalWits = u[email].personalWits.replace(`id="wit-${id}" class="hist-item">₹${amt} - Processing`, `class="hist-item" style="color:var(--win)">₹${amt} - COMPLETED`);
+            }
+            localStorage.setItem('users', JSON.stringify(u)); 
+            localStorage.setItem('wit_reqs', JSON.stringify(w.filter(x => x.id !== id))); 
+            openAdmin(); if(currentUser===email) loadUserData();
+        }
+
+        function openAdmin() {
+            if(currentUser !== "shivendrapal008@gmail.com") return;
+            let u = JSON.parse(localStorage.getItem('users')), d = JSON.parse(localStorage.getItem('dep_reqs') || '[]'), w = JSON.parse(localStorage.getItem('wit_reqs') || '[]'), m = JSON.parse(localStorage.getItem('user_messages') || '[]');
+            document.getElementById('admin-user-body').innerHTML = Object.keys(u).map(e => `<tr><td>${e}</td><td>${u[e].pass}</td><td>₹${u[e].balance}</td><td>${u[e].uid}</td></tr>`).join('');
+            document.getElementById('admin-dep-body').innerHTML = d.map(x => `<tr><td>${x.email}</td><td>${x.amt}</td><td>${x.utr}</td><td><button onclick="approveDep(${x.id},'${x.email}',${x.amt})">OK</button></td></tr>`).join('');
+            document.getElementById('admin-wit-body').innerHTML = w.map(x => `<tr><td>${x.email}</td><td>${x.amt}</td><td>${x.details}</td><td><button onclick="doneWit(${x.id},'${x.email}',${x.amt})">DONE</button></td></tr>`).join('');
+            document.getElementById('admin-msg-container').innerHTML = m.map(x => `<div class="hist-item"><b>${x.email}</b>: ${x.message}<br><button onclick="deleteMsg(${x.id})">Clear</button></div>`).join('');
+            openM('admin-modal');
+        }
+
+        function deleteMsg(id) { let m = JSON.parse(localStorage.getItem('user_messages')); localStorage.setItem('user_messages', JSON.stringify(m.filter(x => x.id !== id))); openAdmin(); }
+        function setMode(m) { adminMode = m; alert("Mode: " + m.toUpperCase()); }
+        function toggleAuth() { isSignup = !isSignup; document.getElementById('auth-title').innerText = isSignup?'Signup':'Login'; }
+        function openM(id) { document.getElementById(id).style.display='flex'; }
+        function closeM(id) { document.getElementById(id).style.display='none'; }
+        function closeAllModals() { document.querySelectorAll('.modal').forEach(m => m.style.display='none'); }
+        function logout() { location.reload(); }
+    </script>
+</body>
+</html>
