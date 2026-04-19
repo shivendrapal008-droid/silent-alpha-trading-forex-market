@@ -6,7 +6,7 @@
     <title>The Silent Alpha - Pro Trading</title>
     <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@3.8.0/dist/lightweight-charts.standalone.production.js"></script>
     <style>
-        /* Bhai aapka purana styling yahan hai */
+        /* Aapka Original Design */
         :root { --gold: #ffcc00; --dark: #0b0e11; --card: #181c21; --win: #00c805; --loss: #ff3b3b; }
         body { margin: 0; background: var(--dark); color: white; font-family: 'Segoe UI', sans-serif; overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
         #auth-screen { position: fixed; inset: 0; background: var(--dark); z-index: 5000; display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -18,33 +18,30 @@
         .btn-trade { border: none; padding: 15px; border-radius: 8px; color: white; font-weight: bold; font-size: 18px; cursor: pointer; }
         .btn-up { background: var(--win); }
         .btn-down { background: var(--loss); }
-        .bottom-nav { background: var(--card); display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #333; }
+        .bottom-nav { background: var(--card); display: none; justify-content: space-around; padding: 10px 0; border-top: 1px solid #333; }
         .nav-item { text-align: center; font-size: 10px; color: #888; cursor: pointer; }
         .nav-item.active { color: var(--gold); }
-        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 1000; display: none; flex-direction: column; padding: 20px; overflow-y: auto; }
         input { width: 100%; padding: 12px; margin: 10px 0; background: #262b33; border: 1px solid #444; color: white; border-radius: 5px; box-sizing: border-box; }
         button { background: var(--gold); color: black; border: none; padding: 12px; border-radius: 5px; font-weight: bold; cursor: pointer; width: 100%; }
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-        th, td { border: 1px solid #333; padding: 10px; text-align: left; font-size: 12px; }
     </style>
 </head>
 <body>
 
     <div id="auth-screen">
         <div class="auth-card">
-            <h2 id="auth-title">Login to Trade</h2>
-            <input type="email" id="auth-email" placeholder="Email (admin@gmail.com)">
-            <input type="password" id="auth-pass" placeholder="Password (admin123)">
-            <button onclick="handleAuth()">Login/Signup</button>
-            <p onclick="toggleAuth()" style="font-size:12px; margin-top:15px; color:var(--gold); cursor:pointer;">Switch Login/Signup</p>
+            <h2 style="color:var(--gold); margin:0;">ALPHA</h2>
+            <p style="margin-bottom:20px; color:#888;">Login to Trade</p>
+            <input type="email" id="auth-email" placeholder="Email Address">
+            <input type="password" id="auth-pass" placeholder="Password">
+            <button onclick="handleAuth()">Login</button>
         </div>
     </div>
 
     <div class="header">
         <div><small id="user-id">ID-00000</small><br><span class="balance-val" id="balance-display">₹0.00</span></div>
         <div style="display:flex; gap:10px;">
-            <button style="width:auto; padding:8px 15px;" onclick="openM('dep-modal')">DEPOSIT</button>
-            <button style="width:auto; background:white; padding:8px 15px;" onclick="openM('wit-modal')">WITHDRAW</button>
+            <button style="width:auto; padding:8px 15px;">DEPOSIT</button>
+            <button style="width:auto; background:white; padding:8px 15px;">WITHDRAW</button>
         </div>
     </div>
 
@@ -52,67 +49,43 @@
 
     <div class="controls">
         <div style="grid-column: 1/3; display:flex; gap:10px;">
-            <input type="number" id="trade-amount" value="500" style="margin:0;">
-            <select id="trade-time" style="background:#262b33; color:white; border:1px solid #444; border-radius:5px; padding:0 10px;">
-                <option value="30">30 Sec</option>
-                <option value="60">1 Min</option>
-            </select>
+            <input type="number" value="500" style="margin:0;">
+            <select style="background:#262b33; color:white; border:1px solid #444; border-radius:5px; padding:0 10px;"><option>30 Sec</option></select>
         </div>
-        <button class="btn-trade btn-up" onclick="placeTrade('up')">UP ↑</button>
-        <button class="btn-trade btn-down" onclick="placeTrade('down')">DOWN ↓</button>
+        <button class="btn-trade btn-up">UP ↑</button>
+        <button class="btn-trade btn-down">DOWN ↓</button>
     </div>
 
     <div class="bottom-nav" id="main-nav">
         <div class="nav-item active">Trade</div>
-        <div class="nav-item" onclick="openM('hist-modal')">History</div>
-        <div class="nav-item" onclick="openM('admin-modal')" id="admin-nav-btn" style="display:none;">Admin</div>
-        <div class="nav-item" onclick="logout()">Logout</div>
+        <div class="nav-item">History</div>
+        <div class="nav-item">Help</div>
+        <div class="nav-item">Refer</div>
+        <div class="nav-item" id="admin-nav-item" style="display:none;">Admin</div>
+        <div class="nav-item" onclick="location.reload()">Logout</div>
     </div>
-
-    <div id="admin-modal" class="modal">
-        <h3>Admin Control Panel</h3>
-        <button onclick="closeM('admin-modal')" style="background:#444; color:white; margin-bottom:10px;">Close</button>
-        <div style="background:var(--card); padding:10px; border-radius:10px;">
-            <h4>Pending Withdrawals</h4>
-            <table>
-                <thead><tr><th>Email</th><th>Amt</th><th>Action</th></tr></thead>
-                <tbody id="admin-wit-body">
-                    <tr><td>shivendrapal008@gmail.com</td><td>361</td><td><button onclick="alert('Success! Marked as DONE')">DONE</button></td></tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div id="hist-modal" class="modal"><h3>History</h3><button onclick="closeM('hist-modal')">Close</button></div>
-    <div id="dep-modal" class="modal"><h3>Deposit</h3><button onclick="closeM('dep-modal')">Close</button></div>
-    <div id="wit-modal" class="modal"><h3>Withdraw</h3><button onclick="closeM('wit-modal')">Close</button></div>
 
     <script>
-        let currentUser = null;
-        let isSignup = false;
-
         function handleAuth() {
             const email = document.getElementById('auth-email').value;
             const pass = document.getElementById('auth-pass').value;
 
-            // Master Bypass Logic
-            if(email === "admin@gmail.com" && pass === "admin123") {
-                currentUser = { email: email, balance: 10000, isAdmin: true };
-                document.getElementById('admin-nav-btn').style.display = 'block';
+            if(email !== "" && pass !== "") {
+                document.getElementById('auth-screen').style.display = 'none';
+                document.getElementById('main-nav').style.display = 'flex';
+                
+                // Admin logic: Sirf admin@gmail.com ko button dikhega
+                if(email === "admin@gmail.com") {
+                    document.getElementById('admin-nav-item').style.display = 'block';
+                }
+
+                document.getElementById('user-id').innerText = "ID-" + Math.floor(10000 + Math.random() * 90000);
+                document.getElementById('balance-display').innerText = "₹5000.00";
+                initChart();
             } else {
-                currentUser = { email: email, balance: 0, isAdmin: false };
+                alert("Enter valid details");
             }
-
-            document.getElementById('auth-screen').style.display = 'none';
-            document.getElementById('user-id').innerText = "ID-" + Math.floor(10000 + Math.random() * 90000);
-            document.getElementById('balance-display').innerText = "₹" + currentUser.balance.toFixed(2);
-            initChart();
         }
-
-        function toggleAuth() { isSignup = !isSignup; document.getElementById('auth-title').innerText = isSignup ? 'Signup' : 'Login'; }
-        function openM(id) { document.getElementById(id).style.display = 'flex'; }
-        function closeM(id) { document.getElementById(id).style.display = 'none'; }
-        function logout() { location.reload(); }
 
         function initChart() {
             const chart = LightweightCharts.createChart(document.getElementById('chart-container'), {
@@ -124,8 +97,6 @@
                 candleSeries.update({ time: Math.floor(Date.now()/1000), open: 74415, high: 74420, low: 74410, close: 74416 });
             }, 1000);
         }
-
-        function placeTrade(dir) { alert("Trade Placed: " + dir.toUpperCase()); }
     </script>
 </body>
 </html>
